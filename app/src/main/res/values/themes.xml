@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.DlmsHoregPro" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:windowBackground">#070A0E</item>
+        <item name="android:statusBarColor">#070A0E</item>
+        <item name="android:navigationBarColor">#070A0E</item>
+    </style>
+</resources>
