@@ -710,6 +710,7 @@
                     <div style="flex: 2; display: flex; align-items: center; gap: 8px;">
                         <label style="font-size: 0.7rem; color: #8b9bb4; margin:0;">Vol</label>
                         <input type="range" id="mic-gain" min="0" max="2" step="0.05" value="1" style="width: 100%; accent-color: var(--accent-blue);">
+                        <span id="mic-gain-disp" style="font-size: 0.75rem; font-weight: bold; color: var(--accent-blue); min-width: 44px; text-align: right;">100%</span>
                     </div>
                 </div>
                 <div id="mic-status" style="font-size: 0.7rem; color: #8b9bb4; margin-top: 8px; text-align: center;">Tekan MIC: OFF untuk menghubungkan Line In</div>
@@ -2424,8 +2425,10 @@
 
     function initSystemAudio() {
         if (audioCtx) return;
-        // OPTIMASI UTAMA: gunakan latencyHint: 'playback' agar buffer lega saat layar mati / multitasking
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+        // Mode interactive untuk low-latency real-time Mic / Line In
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+            latencyHint: 'interactive'
+        });
         masterGainNode = audioCtx.createGain();
 
         micGainNode = audioCtx.createGain();
@@ -2661,11 +2664,11 @@
 
                 micStream = await navigator.mediaDevices.getUserMedia({
                     audio: {
-                        echoCancellation: true,
-                        noiseSuppression: true,
+                        echoCancellation: false,
+                        noiseSuppression: false,
                         autoGainControl: false,
-                        channelCount: 1,
-                        latency: 0
+                        channelCount: { ideal: 2 },
+                        latency: { ideal: 0 }
                     }
                 });
 
@@ -2682,7 +2685,7 @@
                 btn.innerText = "MIC: ON";
                 btn.style.background = "var(--accent-green)";
                 btn.style.color = "#000";
-                status.innerText = "Terhubung! Mainkan audio di HP ke 2.";
+                status.innerText = "Terhubung (Low-Latency)! Mainkan audio di HP ke 2.";
                 status.style.color = "var(--accent-green)";
 
             } catch (err) {
@@ -2730,11 +2733,18 @@
         });
 
         document.getElementById('btn-mic-toggle').addEventListener('click', toggleMic);
-        document.getElementById('mic-gain').addEventListener('input', (e) => {
-            if (micGainNode) {
-                micGainNode.gain.setTargetAtTime(parseFloat(e.target.value), audioCtx.currentTime, 0.02);
-            }
-        });
+        const micGainSlider = document.getElementById('mic-gain');
+        const micGainDisp = document.getElementById('mic-gain-disp');
+        if (micGainSlider && micGainDisp) {
+            micGainDisp.innerText = Math.round(parseFloat(micGainSlider.value) * 100) + "%";
+            micGainSlider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                micGainDisp.innerText = Math.round(val * 100) + "%";
+                if (micGainNode && audioCtx) {
+                    micGainNode.gain.setTargetAtTime(val, audioCtx.currentTime, 0.02);
+                }
+            });
+        }
 
         document.getElementById('master-gain').addEventListener('input', (e) => {
             document.getElementById('master-gain-disp').innerText = parseFloat(e.target.value).toFixed(1) + " dB";
